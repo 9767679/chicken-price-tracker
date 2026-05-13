@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🍗 雞排物價觀測站</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #fff8f0;
+      color: #333;
+      padding: 30px 20px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      color: #e07b00;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      margin-bottom: 30px;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 700px;
+      margin: 0 auto 24px auto;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+      font-size: 1.1rem;
+      margin-bottom: 16px;
+      color: #e07b00;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .form-row input {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    button {
+      padding: 10px 24px;
+      background: #e07b00;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    button:hover { background: #c96d00; }
+
+    .search-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .search-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+
+    th {
+      background: #fff0d6;
+      color: #e07b00;
+      padding: 10px;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.95rem;
+    }
+
+    tr:hover td { background: #fffaf3; }
+
+    .msg {
+      text-align: center;
+      color: #aaa;
+      padding: 20px;
+    }
+
+    .success {
+      color: green;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🍗 雞排物價觀測站</h1>
+  <p class="subtitle">記錄每一次買雞排的價格，看清通膨的真相</p>
+
+  <!-- 輸入區 -->
+  <div class="card">
+    <h2>➕ 新增物價紀錄</h2>
+    <div class="form-row">
+      <input type="date" id="date" />
+      <input type="text" id="name" placeholder="商品名稱（例：大雞排）" />
+      <input type="number" id="price" placeholder="價格（元）" />
+      <button onclick="addPrice()">新增</button>
+    </div>
+    <p class="success" id="successMsg"></p>
+  </div>
+
+  <!-- 查詢區 -->
+  <div class="card">
+    <h2>📋 物價歷史紀錄</h2>
+    <div class="search-row">
+      <input type="text" id="keyword" placeholder="搜尋商品名稱..." oninput="loadPrices()" />
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>商品名稱</th>
+          <th>價格（元）</th>
+        </tr>
+      </thead>
+      <tbody id="priceTable">
+        <tr><td colspan="3" class="msg">載入中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // 載入紀錄
+    async function loadPrices() {
+      const keyword = document.getElementById('keyword').value;
+      const res = await fetch(`/api/prices?keyword=${encodeURIComponent(keyword)}`);
+      const data = await res.json();
+      const tbody = document.getElementById('priceTable');
+
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="msg">尚無資料</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map(row => `
+        <tr>
+          <td>${row.date}</td>
+          <td>${row.name}</td>
+          <td>$${row.price}</td>
+        </tr>
+      `).join('');
+    }
+
+    // 新增紀錄
+    async function addPrice() {
+      const date = document.getElementById('date').value;
+      const name = document.getElementById('name').value.trim();
+      const price = document.getElementById('price').value;
+
+      if (!date || !name || !price) {
+        alert('請填寫所有欄位！');
+        return;
+      }
+
+      const res = await fetch('/api/prices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, name, price: parseFloat(price) })
+      });
+
+      if (res.ok) {
+        document.getElementById('date').value = '';
+        document.getElementById('name').value = '';
+        document.getElementById('price').value = '';
+        document.getElementById('successMsg').textContent = '✅ 新增成功！';
+        setTimeout(() => document.getElementById('successMsg').textContent = '', 3000);
+        loadPrices();
+      } else {
+        alert('新增失敗，請再試一次');
+      }
+    }
+
+    // 頁面載入時自動抓資料
+    loadPrices();
+  </script>
+
+</body>
+</html>
